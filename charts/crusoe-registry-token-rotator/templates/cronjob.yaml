@@ -1,5 +1,5 @@
-{{- if not .Values.targetSecret.namespaces }}
-{{ fail "You must set .Values.targetSecret.namespaces to at least one namespace." }}
+{{- if not (or .Values.targetSecret.namespaces .Values.targetSecret.namespacePrefixes) }}
+{{ fail "You must set .Values.targetSecret.namespaces or .Values.targetSecret.namespacePrefixes." }}
 {{- end }}
 {{- if or (not .Values.targetSecret.registryUrl) (eq .Values.targetSecret.registryUrl "") }}
 {{ fail "You must set .Values.targetSecret.registryUrl to a non-empty value." }}
@@ -61,7 +61,9 @@ spec:
                       name: {{ .Values.crusoeCredentialsSecretName }}
                       key: CRUSOE_SECRET_KEY
                 - name: TARGET_NAMESPACE
-                  value: {{ .Values.targetSecret.namespaces | join "," | quote }}
+                  value: {{ .Values.targetSecret.namespaces | default list | join "," | quote }}
+                - name: TARGET_NAMESPACE_PREFIX
+                  value: {{ .Values.targetSecret.namespacePrefixes | default list | join "," | quote }}
                 - name: TARGET_SECRET_NAME
                   value: {{ .Values.targetSecret.name | quote }}
                 - name: TOKEN_EXPIRATION_HOURS

@@ -26,4 +26,9 @@ rules:
     verbs: ["get", "update", "patch"]
     resourceNames:
       - {{ .Values.targetSecret.name | quote }}
+{{- if .Values.targetSecret.namespacePrefixes }}
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list"]
+{{- end }}
 {{- end }}

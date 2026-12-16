@@ -150,6 +150,7 @@ All configuration is via `values.yaml`. Key options:
 | `namespace`                     | Deprecated. Use `helm --namespace`                   | unset                                               |
 | `targetSecret.name`             | Name of the Kubernetes secret to manage              | `crusoe-image-pull-secrets`                         |
 | `targetSecret.namespaces`       | List of namespaces to update/create the secret in    | `default`                                            |
+| `targetSecret.namespacePrefixes` | Also write the secret to each namespace whose name starts with one of these. Binds the ClusterRole cluster-wide | `[]` |
 | `targetSecret.registryUrl`      | Crusoe Registry URL for the secret                   |                                                     |
 | `targetSecret.registryUsername` | Crusoe Registry username for the secret              |                                                     |
 | `crusoeCredentialsSecretName`   | Name of the secret containing Crusoe API credentials | `crusoe-secrets`                                    |
@@ -178,6 +179,10 @@ namespace, so the rotator's access stays limited to the namespaces you configure
   exist yet when the request is authorized.
 - **get**, **update**, **patch**: restricted via `resourceNames` to `targetSecret.name`. The rotator cannot read or
   modify any other secret.
+
+With `targetSecret.namespacePrefixes` set, the namespaces are not known at install time, so the chart binds the
+same ClusterRole with one `ClusterRoleBinding` instead, and adds `get` and `list` on namespaces. The rotator can
+then create secrets in every namespace. It still cannot read or modify any secret except `targetSecret.name`.
 
 No permissions are granted in the deployment namespace. The Crusoe API credentials reach the pod through
 `secretKeyRef`, which the kubelet resolves, so the ServiceAccount never reads that secret through the Kubernetes API

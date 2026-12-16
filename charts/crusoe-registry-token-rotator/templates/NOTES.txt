@@ -1,6 +1,9 @@
 {{ include "crusoe-registry-token-rotator.fullname" . }} is installed in namespace {{ include "crusoe-registry-token-rotator.namespace" . }}.
 
-The rotator writes {{ .Values.targetSecret.name | quote }} into: {{ .Values.targetSecret.namespaces | join ", " }}
+The rotator writes {{ .Values.targetSecret.name | quote }} into: {{ .Values.targetSecret.namespaces | default list | join ", " }}
+{{- with .Values.targetSecret.namespacePrefixes }}
+and into each namespace whose name starts with: {{ join ", " . }}
+{{- end }}
 Schedule: {{ .Values.schedule }}
 
 Trigger a run now:
