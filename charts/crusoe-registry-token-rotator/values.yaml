@@ -61,9 +61,17 @@ token:
 targetSecret:
   # -- The name of the secret that will store the generated PAT token.
   name: "crusoe-image-pull-secrets"
-  # -- The namespaces (list) where the secret will be created/updated. If empty, defaults to ["default"].
+  # -- The namespaces (list) where the secret will be created/updated. May be empty
+  # only when namespacePrefixes is set.
   namespaces:
     - "default"
+  # -- Namespace name prefixes. Each run also writes the secret into every
+  # namespace whose name starts with one of these, so a namespace created later
+  # gets the secret at the next run. Setting this binds the ClusterRole with a
+  # ClusterRoleBinding: the rotator can then create secrets in every namespace,
+  # and the chart creates no per-namespace RoleBindings. Set namespaces to []
+  # to use only the prefixes.
+  namespacePrefixes: []
   # -- The container registry URL for this secret
   registryUrl: ""
   # -- The registry username for this secret

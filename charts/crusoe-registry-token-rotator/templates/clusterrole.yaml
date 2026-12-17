@@ -1,7 +1,8 @@
 {{/*
 A single ClusterRole holding the permission rules, so the policy is written once
-rather than copied into every target namespace. It is NOT bound cluster-wide: each
-target namespace gets its own RoleBinding, which confines these permissions to that
+rather than copied into every target namespace. Each target namespace gets its own
+RoleBinding, which confines these permissions to that namespace, unless
+targetSecret.namespacePrefixes is set: then one ClusterRoleBinding grants them in every
 namespace. See rolebinding.yaml.
 
 The name is qualified with the release namespace because ClusterRoles are global,
@@ -26,4 +27,9 @@ rules:
     verbs: ["get", "update", "patch"]
     resourceNames:
       - {{ .Values.targetSecret.name | quote }}
+{{- if .Values.targetSecret.namespacePrefixes }}
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "list"]
+{{- end }}
 {{- end }}
