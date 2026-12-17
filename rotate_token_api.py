@@ -21,6 +21,9 @@ def get_env_var(name, required=True, default=None, mask=False):
         logging.debug(f"Loaded env: {name}={value}")
     return value
 
+def split_list(raw):
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
 def setup_logging():
     logging.basicConfig(
         level=logging.INFO,
@@ -72,8 +75,7 @@ def get_crusoe_token(api_access_key, api_secret_key, alias, expires_at_str, base
             logging.error(f"API Response Body: {e.response.text}")
         sys.exit(1)
 
-def update_k8s_secret(namespace, secret_name, registry_url, username, new_token):
-    api = client.CoreV1Api()
+def update_k8s_secret(api, namespace, secret_name, registry_url, username, new_token):
     auth_string = f"{username}:{new_token}".encode('utf-8')
     encoded_auth = base64.b64encode(auth_string).decode('utf-8')
     docker_config = {
@@ -101,20 +103,29 @@ def update_k8s_secret(namespace, secret_name, registry_url, username, new_token)
         api.replace_namespaced_secret(name=secret_name, namespace=namespace, body=secret_body)
         logging.info(f"Secret updated successfully in namespace '{namespace}'.")
     except client.ApiException as e:
-        if e.status == 404:
-            logging.info(f"Secret '{secret_name}' not found. Creating...")
-            api.create_namespaced_secret(namespace=namespace, body=secret_body)
-            logging.info(f"Secret created successfully in namespace '{namespace}'.")
-        else:
-            logging.error(f"Kubernetes API Error: {e}")
-            sys.exit(1)
+        if e.status != 404:
+            raise
+        logging.info(f"Secret '{secret_name}' not found. Creating...")
+        api.create_namespaced_secret(namespace=namespace, body=secret_body)
+        logging.info(f"Secret created successfully in namespace '{namespace}'.")
+
+def list_prefixed_namespaces(api, prefixes):
+    namespaces = api.list_namespace().items
+    return [ns.metadata.name for ns in namespaces
+            if ns.metadata.name.startswith(tuple(prefixes)) and ns.status.phase != "Terminating"]
+
+def namespace_gone(api, namespace):
+    try:
+        return api.read_namespace(name=namespace).status.phase == "Terminating"
+    except client.ApiException as e:
+        return e.status == 404
 
 def main():
     setup_logging()
-    namespaces_raw = get_env_var("TARGET_NAMESPACE")
-    namespaces = [ns.strip() for ns in namespaces_raw.split(",") if ns.strip()]
-    if not namespaces:
-        logging.error("No namespaces specified in TARGET_NAMESPACE. Exiting.")
+    namespaces = split_list(os.getenv("TARGET_NAMESPACE", ""))
+    prefixes = split_list(os.getenv("TARGET_NAMESPACE_PREFIX", ""))
+    if not namespaces and not prefixes:
+        logging.error("No namespaces specified in TARGET_NAMESPACE or TARGET_NAMESPACE_PREFIX. Exiting.")
         sys.exit(1)
     secret_name = get_env_var("TARGET_SECRET_NAME", default="crusoe-image-pull-secrets")
     registry_url = get_env_var("REGISTRY_URL")
@@ -124,14 +135,40 @@ def main():
     api_secret_key = get_env_var("CRUSOE_SECRET_KEY", mask=True)
     username = get_env_var("REGISTRY_USERNAME")
     base_endpoint = get_env_var("CRUSOE_BASE_ENDPOINT", default="https://api.crusoecloud.com")
-    logging.info(f"Starting token rotation for secret '{secret_name}' in namespaces: {namespaces}.")
+    logging.info(f"Starting token rotation for secret '{secret_name}' in namespaces: {namespaces}, prefixes: {prefixes}.")
+    load_kube_config()
+    api = client.CoreV1Api()
+    failed = []
+    matched = []
+    if prefixes:
+        try:
+            matched = [ns for ns in list_prefixed_namespaces(api, prefixes) if ns not in namespaces]
+            logging.info(f"Namespaces matching the prefixes: {matched}.")
+        except client.ApiException as e:
+            logging.error(f"Failed to list namespaces for prefixes {prefixes}: {e}")
+            failed.append(f"prefixes {prefixes}")
+    targets = namespaces + matched
+    if not targets:
+        if failed:
+            sys.exit(1)
+        logging.info("No namespace matches the prefixes yet. Nothing to do.")
+        return
     expires_at_dt = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=token_lifetime_hours)
     expires_at_str = expires_at_dt.strftime('%Y-%m-%dT%H:%M:%SZ')
     logging.info(f"New token will expire at: {expires_at_str}")
     new_token = get_crusoe_token(api_access_key, api_secret_key, alias, expires_at_str, base_endpoint)
-    load_kube_config()
-    for namespace in namespaces:
-        update_k8s_secret(namespace, secret_name, registry_url, username, new_token)
+    for namespace in targets:
+        try:
+            update_k8s_secret(api, namespace, secret_name, registry_url, username, new_token)
+        except client.ApiException as e:
+            if namespace in matched and namespace_gone(api, namespace):
+                logging.warning(f"Namespace '{namespace}' was deleted during the run. Skipping.")
+                continue
+            logging.error(f"Kubernetes API Error in namespace '{namespace}': {e}")
+            failed.append(namespace)
+    if failed:
+        logging.error(f"Token rotation failed for: {failed}.")
+        sys.exit(1)
     logging.info("Token rotation complete.")
 
 if __name__ == "__main__":
