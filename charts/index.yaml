@@ -2,6 +2,16 @@ apiVersion: v1
 entries:
   crusoe-registry-token-rotator:
   - apiVersion: v2
+    created: "2026-12-17T18:51:20.388683859Z"
+    description: A Helm chart for a CronJob that rotates Crusoe Registry tokens using
+      the API.
+    digest: fbdd8e51abb3bf5ca567a3fb2cdc4096c5665184977f41e75e0ce2388cc765b6
+    name: crusoe-registry-token-rotator
+    type: application
+    urls:
+    - https://github.com/crusoecloud/crusoe-registry-token-rotator-helm-charts/releases/download/crusoe-registry-token-rotator-1.4.0/crusoe-registry-token-rotator-1.4.0.tgz
+    version: 1.4.0
+  - apiVersion: v2
     created: "2026-10-20T18:39:03.945892051Z"
     description: A Helm chart for a CronJob that rotates Crusoe Registry tokens using
       the API.
@@ -51,4 +61,4 @@ entries:
     urls:
     - https://github.com/crusoecloud/crusoe-registry-token-rotator-helm-charts/releases/download/crusoe-registry-token-rotator-1.0.0/crusoe-registry-token-rotator-1.0.0.tgz
     version: 1.0.0
-generated: "2026-10-20T18:39:03.945915825Z"
+generated: "2026-12-17T18:51:20.388707575Z"
