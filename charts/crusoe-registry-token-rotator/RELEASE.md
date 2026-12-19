@@ -1,36 +1,33 @@
-<!-- chart-version: 1.4.0 -->
+<!-- chart-version: 1.5.0 -->
 
 ## What changed
 
-New value `targetSecret.namespacePrefixes`. Each run also writes the secret into every namespace
-whose name starts with one of these prefixes. A namespace created after the install gets the
-secret at the next run, with no change to the release.
+Rotator runs no longer pile up. When the credentials secret is missing, each scheduled pod used to
+wait in `CreateContainerConfigError` indefinitely, and with the default `concurrencyPolicy: Allow`
+a new one joined every run. When the secret appeared, they all started, and each minted a token.
+The CronJob now defaults to:
 
 ```yaml
-targetSecret:
-  namespaces: []
-  namespacePrefixes:
-    - team-a-
+concurrencyPolicy: Forbid
+startingDeadlineSeconds: 600
+activeDeadlineSeconds: 300
+backoffLimit: 2
 ```
 
-The rotator now tries every namespace before it fails. Before, the first namespace that failed
-stopped the run, and the namespaces after it kept the old token. A namespace matched by a prefix
-that is deleted during the run is skipped.
+All four can be overridden in values.
 
-## Permissions
-
-With `namespacePrefixes` set, the chart binds its ClusterRole with one ClusterRoleBinding instead
-of a RoleBinding in each namespace, and adds `get` and `list` on namespaces. The rotator can then
-create secrets in every namespace, and update only the secret named in `targetSecret.name`.
-Without `namespacePrefixes`, nothing changes.
+New, off by default: `installJob.enabled` runs the rotator once as a Helm `post-install` hook, so
+the pull secret exists right after install instead of at the first scheduled run. Under Argo CD it
+runs as a PostSync hook on every sync. If it fails, for example because the credentials secret does
+not exist yet, the install or sync fails after `activeDeadlineSeconds`.
 
 ## Upgrading
-
-`namespacePrefixes` needs the rotator image built from this release. The chart uses the `latest`
-tag with `pullPolicy: Always`, so the next run pulls it.
 
 ```sh
 helm repo update
 helm upgrade crusoe-registry-token-rotator crusoe/crusoe-registry-token-rotator \
   --namespace crusoe-system
 ```
+
+If you upgrade with `--reuse-values`, use `--reset-then-reuse-values` instead. `--reuse-values`
+keeps only the values of the old release, so the new CronJob defaults above do not apply.

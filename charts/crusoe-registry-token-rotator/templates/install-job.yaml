@@ -1,0 +1,14 @@
+{{- if and .Values.installJob .Values.installJob.enabled }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "crusoe-registry-token-rotator.fullname" . | trunc 55 | trimSuffix "-" }}-install
+  namespace: {{ include "crusoe-registry-token-rotator.namespace" . }}
+  labels:
+    {{- include "crusoe-registry-token-rotator.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: post-install
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  {{- include "crusoe-registry-token-rotator.jobSpec" . | nindent 2 }}
+{{- end }}

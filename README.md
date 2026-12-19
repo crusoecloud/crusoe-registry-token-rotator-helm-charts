@@ -155,6 +155,11 @@ All configuration is via `values.yaml`. Key options:
 | `targetSecret.registryUsername` | Crusoe Registry username for the secret              |                                                     |
 | `crusoeCredentialsSecretName`   | Name of the secret containing Crusoe API credentials | `crusoe-secrets`                                    |
 | `schedule`                      | Cron schedule for rotation job                       | `0 */6 * * *`                                       |
+| `concurrencyPolicy` | Whether a run may start while the previous one is running | `Forbid` |
+| `startingDeadlineSeconds` | Skip a run that cannot start this long after its schedule | `600` |
+| `activeDeadlineSeconds` | Stop and fail a run still going after this long, including one stuck waiting for the credentials secret | `300` |
+| `backoffLimit` | Retries of a failed run; each retry mints a token | `2` |
+| `installJob.enabled` | Run the rotator once as a post-install hook (Argo CD: PostSync, every sync). Fails the install or sync if it fails | `false` |
 
 ## Usage
 
