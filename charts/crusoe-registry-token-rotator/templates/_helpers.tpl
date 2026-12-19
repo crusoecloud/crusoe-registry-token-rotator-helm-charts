@@ -96,3 +96,51 @@ the deprecated rbac.serviceAccount.name overrides it when set.
 {{- end -}}
 {{- default (include "crusoe-registry-token-rotator.fullname" .) $name -}}
 {{- end }}
+
+{{/*
+The Job spec shared by the CronJob and the optional install Job.
+*/}}
+{{- define "crusoe-registry-token-rotator.jobSpec" -}}
+backoffLimit: {{ .Values.backoffLimit }}
+{{- with .Values.activeDeadlineSeconds }}
+activeDeadlineSeconds: {{ . }}
+{{- end }}
+template:
+  metadata:
+    labels:
+      {{- include "crusoe-registry-token-rotator.selectorLabels" . | nindent 6 }}
+  spec:
+    serviceAccountName: {{ include "crusoe-registry-token-rotator.serviceAccountName" . }}
+    restartPolicy: OnFailure
+    containers:
+      - name: token-rotator
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        securityContext:
+          allowPrivilegeEscalation: false
+        env:
+          - name: CRUSOE_ACCESS_KEY
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.crusoeCredentialsSecretName }}
+                key: CRUSOE_ACCESS_KEY
+          - name: CRUSOE_SECRET_KEY
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.crusoeCredentialsSecretName }}
+                key: CRUSOE_SECRET_KEY
+          - name: TARGET_NAMESPACE
+            value: {{ .Values.targetSecret.namespaces | default list | join "," | quote }}
+          - name: TARGET_NAMESPACE_PREFIX
+            value: {{ .Values.targetSecret.namespacePrefixes | default list | join "," | quote }}
+          - name: TARGET_SECRET_NAME
+            value: {{ .Values.targetSecret.name | quote }}
+          - name: TOKEN_EXPIRATION_HOURS
+            value: {{ .Values.token.expirationHours | quote }}
+          - name: TOKEN_ALIAS
+            value: {{ .Values.token.alias | quote }}
+          - name: REGISTRY_URL
+            value: {{ .Values.targetSecret.registryUrl | quote }}
+          - name: REGISTRY_USERNAME
+            value: {{ .Values.targetSecret.registryUsername | quote }}
+{{- end }}

@@ -14,6 +14,22 @@ nameOverride: ""
 schedule: "0 */6 * * *"
 successfulJobsHistoryLimit: 3
 failedJobsHistoryLimit: 1
+# -- Forbid skips a scheduled run while the previous one is still running, so
+# runs blocked on a missing credentials secret do not pile up.
+concurrencyPolicy: Forbid
+# -- A run that cannot start within this many seconds of its schedule is skipped.
+startingDeadlineSeconds: 600
+# -- A run still going after this many seconds is stopped and marked failed. This
+# also stops a pod stuck in CreateContainerConfigError, which never fails on its own.
+activeDeadlineSeconds: 300
+# -- Retries of a failed run. Each retry mints a new token.
+backoffLimit: 2
+# -- Run the rotator once on install, so the pull secret exists before the first
+# scheduled run. It is a Helm post-install hook; Argo CD runs it as a PostSync hook
+# on every sync. If the credentials secret is missing, it fails after
+# activeDeadlineSeconds and so does the install or sync.
+installJob:
+  enabled: false
 # -- DEPRECATED. Resources are installed into the release namespace; use
 # "helm install --namespace" instead. Leave empty. If set to anything other
 # than the release namespace, rendering fails rather than relocating your
